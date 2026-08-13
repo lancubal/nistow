@@ -1,4 +1,4 @@
-import parseopt, os, strutils
+import parseopt, os
 
 const
   NimblePkgVersion = "0.1.0"
@@ -31,6 +31,8 @@ type
     force*: bool
     app*: string
     dest*: string
+
+  LinkInfo* = tuple[original: string, dest: string]
 
 proc parseCmdLine*(): Options =
   result.help = false
@@ -67,6 +69,16 @@ proc parseCmdLine*(): Options =
     of cmdEnd:
       discard
 
+proc getLinkableFiles*(appPath: string, destPath: string): seq[LinkInfo] =
+  result = @[]
+  let normalizedAppPath = normalizedPath(appPath)
+  let normalizedDestPath = normalizedPath(destPath)
+
+  for target in walkDirRec(normalizedAppPath):
+    let relPath = relativePath(target, normalizedAppPath)
+    let destFile = normalizedDestPath / relPath
+    result.add((original: target, dest: destFile))
+
 proc main() =
   let opts = parseCmdLine()
 
@@ -78,11 +90,14 @@ proc main() =
     echo "nistow " & NimblePkgVersion
     quit(0)
 
-  echo "App path: ", opts.app
-  echo "Dest path: ", opts.dest
-  echo "Simulate: ", opts.simulate
-  echo "Verbose: ", opts.verbose
-  echo "Force: ", opts.force
+  if opts.app == "":
+    echo "Error: --app is required."
+    quit(1)
+
+  let linkables = getLinkableFiles(opts.app, opts.dest)
+  echo "Linkable files count: ", linkables.len
+  for item in linkables:
+    echo item.original, " -> ", item.dest
 
 when isMainModule:
   main()
