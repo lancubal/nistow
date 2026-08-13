@@ -1,4 +1,4 @@
-import parseopt, os
+import parseopt, os, strformat
 
 const
   NimblePkgVersion = "0.1.0"
@@ -79,6 +79,25 @@ proc getLinkableFiles*(appPath: string, destPath: string): seq[LinkInfo] =
     let destFile = normalizedDestPath / relPath
     result.add((original: target, dest: destFile))
 
+proc stow*(linkables: seq[LinkInfo], simulate: bool = true, verbose: bool = true, force: bool = false) =
+  # Creates symbolic links and related directories
+  for linkinfo in linkables:
+    let (filepath, linkpath) = linkinfo
+    if verbose:
+      echo(fmt"Will link {filepath} -> {linkpath}")
+
+    if not simulate:
+      createDir(parentDir(linkpath))
+      if not fileExists(linkpath) and not symlinkExists(linkpath):
+        createSymlink(filepath, linkpath)
+      else:
+        if force:
+          removeFile(linkpath)
+          createSymlink(filepath, linkpath)
+        else:
+          if verbose:
+            echo(fmt"Skipping linking {filepath} -> {linkpath}")
+
 proc main() =
   let opts = parseCmdLine()
 
@@ -95,9 +114,7 @@ proc main() =
     quit(1)
 
   let linkables = getLinkableFiles(opts.app, opts.dest)
-  echo "Linkable files count: ", linkables.len
-  for item in linkables:
-    echo item.original, " -> ", item.dest
+  stow(linkables, opts.simulate, opts.verbose, opts.force)
 
 when isMainModule:
   main()
