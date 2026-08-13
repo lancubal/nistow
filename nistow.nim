@@ -13,11 +13,13 @@ nistow """ & NimblePkgVersion & """
     -v | --version  : show version
     --verbose       : verbose messages
     -s | --simulate : simulate stow operation
+    -u | --unstow   : remove symlinks (unstow)
     -f | --force    : override old links
     -a | --app      : application path to stow
     -d | --dest     : destination to stow to
 
   --simulate flag used to simulate on the filesystem without actual linking
+  --unstow flag used to remove created symlinks
   --app application directory that's compatible with the dotfiles layout.
   --dest destination to symlink files under, defaults to home dir.
 """
@@ -28,6 +30,7 @@ type
     version*: bool
     verbose*: bool
     simulate*: bool
+    unstow*: bool
     force*: bool
     app*: string
     dest*: string
@@ -39,6 +42,7 @@ proc parseCmdLine*(): Options =
   result.version = false
   result.verbose = false
   result.simulate = false
+  result.unstow = false
   result.force = false
   result.app = ""
   result.dest = getHomeDir()
@@ -58,6 +62,8 @@ proc parseCmdLine*(): Options =
         result.verbose = true
       of "s", "simulate":
         result.simulate = true
+      of "u", "unstow":
+        result.unstow = true
       of "f", "force":
         result.force = true
       of "a", "app":
@@ -98,6 +104,20 @@ proc stow*(linkables: seq[LinkInfo], simulate: bool = true, verbose: bool = true
           if verbose:
             echo(fmt"Skipping linking {filepath} -> {linkpath}")
 
+proc unstow*(linkables: seq[LinkInfo], simulate: bool = true, verbose: bool = true) =
+  # Removes symbolic links created by stow
+  for linkinfo in linkables:
+    let (filepath, linkpath) = linkinfo
+
+    if symlinkExists(linkpath) or fileExists(linkpath):
+      if verbose:
+        echo(fmt"Will remove link {linkpath} -> {filepath}")
+      if not simulate:
+        removeFile(linkpath)
+    else:
+      if verbose:
+        echo(fmt"Skipping removal, link does not exist: {linkpath}")
+
 proc main() =
   let opts = parseCmdLine()
 
@@ -114,7 +134,11 @@ proc main() =
     quit(1)
 
   let linkables = getLinkableFiles(opts.app, opts.dest)
-  stow(linkables, opts.simulate, opts.verbose, opts.force)
+
+  if opts.unstow:
+    unstow(linkables, opts.simulate, opts.verbose)
+  else:
+    stow(linkables, opts.simulate, opts.verbose, opts.force)
 
 when isMainModule:
   main()
