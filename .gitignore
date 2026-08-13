@@ -1,0 +1,6 @@
+# Binaries & nimcache
+nistow
+nimcache/
+*.exe
+*.so
+*.dll
